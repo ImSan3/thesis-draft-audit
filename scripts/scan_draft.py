@@ -115,23 +115,11 @@ def load_plain(path):
 
 
 def docx_extras(path):
-    """直接读 zip，抓批注、修订、高亮、彩色字体。"""
-    out = {"comments": [], "ins": 0, "del": 0, "highlight": 0, "colors": {}, "meta": {}}
+    """直接读 zip，抓批注、修订、高亮、彩色字体，不读文件属性。"""
+    out = {"comments": [], "ins": 0, "del": 0, "highlight": 0, "colors": {}}
     try:
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
-            if "docProps/core.xml" in names:
-                core = z.read("docProps/core.xml").decode("utf-8", "ignore")
-                for tag, key in (("dc:creator", "作者"), ("cp:lastModifiedBy", "最后修改人"),
-                                 ("dcterms:created", "创建时间"), ("dcterms:modified", "修改时间")):
-                    m = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", core, re.S)
-                    if m and m.group(1).strip():
-                        out["meta"][key] = m.group(1).strip()
-            if "docProps/app.xml" in names:
-                app = z.read("docProps/app.xml").decode("utf-8", "ignore")
-                m = re.search(r"<Application>(.*?)</Application>", app, re.S)
-                if m:
-                    out["meta"]["生成工具"] = m.group(1).strip()
             if "word/comments.xml" in names:
                 xml = z.read("word/comments.xml").decode("utf-8", "ignore")
                 for cmt in re.findall(r"<w:comment\b.*?</w:comment>", xml, re.S):
@@ -481,8 +469,6 @@ def emit(r, extras, path):
         add("非 docx 文件，跳过。")
     else:
         add(f"批注 {len(extras['comments'])} 条，修订插入 {extras['ins']} 处，修订删除 {extras['del']} 处，高亮 {extras['highlight']} 处")
-        if extras.get("meta"):
-            add("文档属性  " + "  ".join(f"{k}={v}" for k, v in extras["meta"].items()))
         if extras["colors"]:
             add("非黑色字体  " + "  ".join(f"#{k}×{v}" for k, v in extras["colors"].items()))
         for author, body in extras["comments"]:
